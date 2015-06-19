@@ -20,7 +20,7 @@ fine, but again, what is a 'stack-que'?  The first comment on the question on SO
 
 this is fine but it is kind of back to front for me.  I would specify what is working first, and not in a run on sentence.  The first half of this sentence is also confusing - it uses a passive clause that makes the whole thing difficult to read
 
-"Should I somehow switch async off in my call?" <-- not an unreasonable question; however I'd leave this till the end - let's focus on showing both code and actual problem encountered first.
+> "Should I somehow switch async off in my call?" not an unreasonable question; however I'd leave this till the end - let's focus on showing both code and actual problem encountered first.
 
 Next the code is shown - excellent!  However there are some issues:
 
@@ -113,3 +113,103 @@ At my request, the student modified their post to include the link to their orig
 This is the saving grace of the post.  Since the information about the actual error and the full code is not present, having a link to the full repo of code allowed me to fully understand and diagnose the error, but don't rely on people being willing to do that; you are much more likely to get a positive response on your query if you include all that information up front in the post itself.  Always include the repo link of course, because there's always the danger that we might forget something important that a curious answerer can find for us.
 
 
+-------
+
+So how would I have written the question? Like this:
+
+> For a given github user, I want to grab all their followers (depth 1), and then their followers' followers (depth 2), and then there followers' followers' followers (depth 3)" down to some specified depth.
+> To help myself learn I've been experimenting with both a recursive and an iterative version.  My recursive version is working, but not my iterative version.  The iterative version seems to get stuck in an infinite loop.  The console output looks like this:
+
+![console output](http://i.stack.imgur.com/lbdTG.png)
+
+> Here's the iterative code that generates this issue
+
+```javascript
+function loadFollowerNetwork(user,depth,field){
+  var toVisit = [];
+  var visited =[];
+  var current;
+  var node;
+  var initialNodeWithDepth = {node:node, depth:depth}
+
+  toVisit.push(initialNodeWithDepth); 
+
+  while (toVisit.length > 0){   
+    current = toVisit.shift();
+    node = current.node;
+    if((visited.indexOf(node.info[field])===-1) && (current.depth > 0)){
+      visited.push(node.info[field]);
+      loadFollowers(current,field,function(){ 
+        node.followers.forEach(function(follower){
+          toVisit.push({node: follower, depth: current.depth-1});
+        });
+      });
+    }  
+  }
+  return visited;  
+}
+
+function loadFollowers(user,field,callback){
+  var anotherUser;
+  var path = 'https://api.github.com/users/'+user.info[field]+'/followers';
+  path += '?client_id=' + pass.client_id + '&client_secret='+pass.client_secret
+
+  $.get(path,function(followers){
+    followers.forEach(function(follower){ 
+      another_user = new User(follower);
+      user.addFollower(another_user);
+      callback();
+    };
+  });
+}
+
+function User(){
+  var followers = [];
+  this.addFollower = function(follower){ followers.push(follower) };
+  this.getFollowers = function(){ return followers};
+};
+
+function loadUser(username){
+  var user = new User();
+  var path = 'https://api.github.com/users/'+ username +'?client_id=' 
+  path += pass.client_id + '&client_secret='+pass.client_secret
+  $.get(path,function(user_reply){
+      user.info = user_reply;
+  });
+  return user;
+}
+
+var startUser = loadUser('tansaku');
+var iterativeFollowerListToDepthThree = loadFollowerNetwork(startUser, 3,'login');
+
+console.log(JSON.stringify(iterativeFollowerListToDepthThree));
+
+```
+
+> Also available on my github repo here https://github.com/marcinwal/myownnode.git and the code is in public/javascript/main.js file
+
+> However if we replace the iterative version of the loadFollowerNetwork function with this recursive version:
+
+```javascript
+function loadNetwork(node,depth,field){
+
+  loadFollowers(node,field,function(){
+  if (depth == 0){return;}
+  for(var i=0; i < node.followers.length; i++){
+    current = node.followers[i];
+    id = current.info[field];
+    if (networkAllUsers.indexOf(id)===-1)
+    { 
+      networkAllUsers.push(id);
+      console.log(id);
+      loadNetwork(current,depth-1,field);
+    }  
+  }});
+}
+```
+
+> and then I get this output:
+
+[INCLUDE IMAGE OR TEXT OF WORKING VERSION]
+
+> I'm guessing it's something to do with the asynchronicity of the JavaScript calls, but I am not sure how to fix - any help much appreciated.
